@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A medicine or pharmaceutical product available in the pharmacy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the product." },
+        "name": { "type": "string", "description": "Name of the medicine." },
+        "formula": { "type": "string", "description": "Chemical formula or generic name." },
+        "therapeuticClass": { "type": "string", "description": "e.g., NSAIDs, Antibiotics." },
+        "dosageForm": { "type": "string", "description": "e.g., Tablet, Syrup, Injection." },
+        "storageRequirement": { "type": "string", "enum": ["Room Temperature", "Cold Chain"], "description": "Storage conditions." },
+        "reorderLevel": { "type": "number", "description": "Minimum stock level to trigger re-order alert." },
+        "unitConversion": {
+          "type": "object",
+          "properties": {
+            "packToStrips": { "type": "number", "description": "Number of strips in one pack." },
+            "stripToTablets": { "type": "number", "description": "Number of tablets in one strip." }
+          }
+        },
+        "barcode": { "type": "string", "description": "Product barcode for scanning." },
+        "isControlled": { "type": "boolean", "description": "True if it's a narcotic or controlled substance." }
+      },
+      "required": ["name", "formula", "therapeuticClass", "dosageForm", "reorderLevel"]
+    },
+    "Batch": {
+      "title": "Batch",
+      "description": "A specific batch of a product with an expiry date.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the batch." },
+        "productId": { "type": "string", "description": "Reference to the Product." },
+        "batchNumber": { "type": "string", "description": "Batch number from the manufacturer." },
+        "expiryDate": { "type": "string", "format": "date-time", "description": "Expiry date of this batch." },
+        "quantity": { "type": "number", "description": "Current quantity in stock (in base units, e.g., tablets)." },
+        "purchasePrice": { "type": "number", "description": "Price at which the batch was purchased." },
+        "sellingPrice": { "type": "number", "description": "Price at which the batch is sold." }
+      },
+      "required": ["productId", "batchNumber", "expiryDate", "quantity", "purchasePrice", "sellingPrice"]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "A supplier of pharmaceutical products.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the vendor." },
+        "name": { "type": "string", "description": "Name of the supplier." },
+        "contactPerson": { "type": "string", "description": "Primary contact person." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "email": { "type": "string", "description": "Contact email." },
+        "creditBalance": { "type": "number", "description": "Outstanding credit with this vendor." }
+      },
+      "required": ["name", "phone"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A transaction record of products sold.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the sale." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Time of the sale." },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "batchId": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": { "type": "number" },
+              "subtotal": { "type": "number" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "discount": { "type": "number" },
+        "tax": { "type": "number" },
+        "finalAmount": { "type": "number" },
+        "prescriptionUrl": { "type": "string", "description": "URL to the uploaded prescription image." },
+        "pharmacistId": { "type": "string", "description": "UID of the pharmacist who processed the sale." }
+      },
+      "required": ["timestamp", "items", "totalAmount", "finalAmount", "pharmacistId"]
+    },
+    "NarcoticLog": {
+      "title": "Narcotic Log",
+      "description": "Regulatory log for controlled substances.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "saleId": { "type": "string" },
+        "productId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["saleId", "productId", "patientName", "doctorName", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of pharmaceutical products."
+    },
+    "/batches/{batchId}": {
+      "schema": "Batch",
+      "description": "Collection of product batches with stock and expiry info."
+    },
+    "/vendors/{vendorId}": {
+      "schema": "Vendor",
+      "description": "Collection of suppliers."
+    },
+    "/sales/{saleId}": {
+      "schema": "Sale",
+      "description": "Collection of sales transactions."
+    },
+    "/narcoticLogs/{logId}": {
+      "schema": "NarcoticLog",
+      "description": "Regulatory logs for controlled substances."
+    }
+  }
+}

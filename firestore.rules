@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: products
+    // Fields:
+    //   - name: string (required)
+    //   - formula: string (required)
+    //   - therapeuticClass: string (required)
+    //   - reorderLevel: number (required)
+    //   - isControlled: boolean (optional)
+    //
+    // Collection: batches
+    // Fields:
+    //   - productId: string (required)
+    //   - batchNumber: string (required)
+    //   - expiryDate: timestamp (required)
+    //   - quantity: number (required)
+    //   - purchasePrice: number (required)
+    //   - sellingPrice: number (required)
+    //
+    // Collection: vendors
+    // Fields:
+    //   - name: string (required)
+    //   - phone: string (required)
+    //
+    // Collection: sales
+    // Fields:
+    //   - timestamp: timestamp (required)
+    //   - items: list (required)
+    //   - totalAmount: number (required)
+    //   - finalAmount: number (required)
+    //   - pharmacistId: string (required)
+    //
+    // Collection: narcoticLogs
+    // Fields:
+    //   - saleId: string (required)
+    //   - productId: string (required)
+    //   - patientName: string (required)
+    //   - doctorName: string (required)
+    //   - timestamp: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "mawaisaslam578@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return hasRequiredFields(['name', 'formula', 'therapeuticClass', 'reorderLevel']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.formula is string && data.formula.size() > 0 &&
+             data.therapeuticClass is string &&
+             data.reorderLevel is number && data.reorderLevel >= 0;
+    }
+
+    function isValidBatch(data) {
+      return hasRequiredFields(['productId', 'batchNumber', 'expiryDate', 'quantity', 'purchasePrice', 'sellingPrice']) &&
+             data.productId is string &&
+             data.batchNumber is string &&
+             data.expiryDate is timestamp &&
+             data.quantity is number &&
+             data.purchasePrice is number && data.purchasePrice >= 0 &&
+             data.sellingPrice is number && data.sellingPrice >= 0;
+    }
+
+    function isValidVendor(data) {
+      return hasRequiredFields(['name', 'phone']) &&
+             data.name is string && data.name.size() > 0 &&
+             data.phone is string && data.phone.size() > 0;
+    }
+
+    function isValidSale(data) {
+      return hasRequiredFields(['timestamp', 'items', 'totalAmount', 'finalAmount', 'pharmacistId']) &&
+             data.timestamp is timestamp &&
+             data.items is list &&
+             data.totalAmount is number &&
+             data.finalAmount is number &&
+             data.pharmacistId == request.auth.uid;
+    }
+
+    function isValidNarcoticLog(data) {
+      return hasRequiredFields(['saleId', 'productId', 'patientName', 'doctorName', 'timestamp']) &&
+             data.saleId is string &&
+             data.productId is string &&
+             data.patientName is string &&
+             data.doctorName is string &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) &&
+        hasRequiredFields(['name', 'email', 'role']) &&
+        request.resource.data.role == (resource == null ? 'pharmacist' : resource.data.role) || isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /batches/{batchId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidBatch(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /vendors/{vendorId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidVendor(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSale(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /narcoticLogs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidNarcoticLog(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+  }
+}
